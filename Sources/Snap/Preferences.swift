@@ -17,15 +17,27 @@ final class Preferences: ObservableObject {
         }
     }
 
+    /// The window switcher's settings (trigger keys, what to list, how it looks).
+    @Published var switcher: SwitcherSettings {
+        didSet {
+            if let data = try? JSONEncoder().encode(switcher) {
+                defaults.set(data, forKey: Key.switcher)
+            }
+        }
+    }
+
     private let defaults = UserDefaults.standard
 
     private enum Key {
         static let shortcuts = "shortcuts"
+        static let switcher = "switcher"
     }
 
     private init() {
         customShortcuts = defaults.data(forKey: Key.shortcuts)
             .flatMap { try? JSONDecoder().decode([String: Shortcut?].self, from: $0) } ?? [:]
+        switcher = defaults.data(forKey: Key.switcher)
+            .flatMap { try? JSONDecoder().decode(SwitcherSettings.self, from: $0) } ?? SwitcherSettings()
     }
 
     func shortcut(for action: WindowAction) -> Shortcut? {

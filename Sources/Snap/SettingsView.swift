@@ -9,7 +9,7 @@ struct SettingsView: View {
     @ObservedObject var prefs: Preferences
 
     var body: some View {
-        SettingsForm(needsAccessibility: true, height: 680) {
+        SettingsForm(needsAccessibility: true, height: 860) {
             ForEach(WindowAction.groups, id: \.title) { group in
                 Section {
                     ForEach(group.actions, id: \.self) { action in
@@ -21,6 +21,8 @@ struct SettingsView: View {
                     Text(group.hint).foregroundStyle(.secondary)
                 }
             }
+
+            SwitcherSettingsSection(prefs: prefs)
 
             Section {
                 Button("Restore Default Shortcuts") { prefs.restoreDefaultShortcuts() }

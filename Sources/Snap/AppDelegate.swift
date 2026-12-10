@@ -9,6 +9,7 @@ import SwiftUI
 final class AppDelegate: MenuBarAppDelegate {
     private let prefs = Preferences.shared
     private let mover = WindowMover()
+    private lazy var switcher = SwitcherController(prefs: prefs)
     private var subscriptions = Set<AnyCancellable>()
 
     // Moving other apps' windows always needs Accessibility.
@@ -20,6 +21,7 @@ final class AppDelegate: MenuBarAppDelegate {
         prefs.$customShortcuts.dropFirst()
             .sink { [weak self] custom in self?.registerShortcuts(custom) }
             .store(in: &subscriptions)
+        switcher.start()
     }
 
     override func makePanelView() -> AnyView? {

@@ -76,7 +76,7 @@ struct AXWindow {
         }
     }
 
-    private static func copyAttribute(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+    static func copyAttribute(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
         return value
