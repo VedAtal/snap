@@ -1,23 +1,19 @@
 import AppKit
-import os
+import Combine
 @preconcurrency import ScreenCaptureKit
 
-/// Window previews, captured with ScreenCaptureKit. That needs the Screen Recording permission;
-/// without it the switcher shows app icons instead. The last preview of each window is kept, so
-/// the panel opens with something to show while fresh ones are captured.
+/// Keeps each window's last preview, so the panel opens with something while fresh ones are captured.
 @MainActor
 final class ThumbnailProvider {
     static let shared = ThumbnailProvider()
 
-    private let log = Logger(subsystem: "local.snap", category: "previews")
     private var cache: [CGWindowID: CGImage] = [:]
 
     static var hasAccess: Bool { CGPreflightScreenCaptureAccess() }
 
     private static var requested = false
 
-    /// Shows the system Screen Recording prompt, at most once per launch, so opening the
-    /// switcher without access doesn't nag. (Checking with CGPreflight never prompts.)
+    /// At most once per launch, so opening the switcher without access doesn't nag.
     static func requestOnce() {
         guard !requested, !hasAccess else { return }
         requested = true
@@ -35,23 +31,12 @@ final class ThumbnailProvider {
         return result
     }
 
-    /// Captures each window in order (the ones you're most likely to pick first) and reports
-    /// every preview as it arrives.
+    /// In list order, so the windows you're likeliest to pick come first.
     func capture(
         _ windows: [SwitcherWindow], pixelWidth: Int, update: @MainActor (CGWindowID, CGImage) -> Void
     ) async {
-        guard Self.hasAccess else {
-            log.error("no Screen Recording access")
-            return
-        }
-        let content: SCShareableContent
-        do {
-            content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
-        } catch {
-            log.error("SCShareableContent failed: \(error.localizedDescription, privacy: .public)")
-            return
-        }
-        log.notice("capturing \(windows.count) windows, SCK lists \(content.windows.count)")
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
+        else { return }
 
         var byID: [CGWindowID: SCWindow] = [:]
         for window in content.windows { byID[window.windowID] = window }
@@ -59,23 +44,27 @@ final class ThumbnailProvider {
 
         for window in windows {
             if Task.isCancelled { return }
-            guard let source = byID[window.id], source.frame.width > 0 else {
-                log.notice("window \(window.id) not in SCK list")
-                continue
-            }
+            guard let source = byID[window.id], source.frame.width > 0 else { continue }
             let configuration = SCStreamConfiguration()
             let aspect = min(max(source.frame.height / source.frame.width, 0.2), 2)
             configuration.width = pixelWidth
             configuration.height = max(1, Int(CGFloat(pixelWidth) * aspect))
             configuration.showsCursor = false
             let filter = SCContentFilter(desktopIndependentWindow: source)
-            do {
-                let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+            if let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration) {
                 cache[window.id] = image
                 update(window.id, image)
-            } catch {
-                log.error("capture \(window.id) failed: \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+}
+
+@MainActor
+final class ScreenRecordingStatus: ObservableObject {
+    static let shared = ScreenRecordingStatus()
+    @Published private(set) var isGranted = ThumbnailProvider.hasAccess
+
+    func refresh() {
+        if isGranted != ThumbnailProvider.hasAccess { isGranted = ThumbnailProvider.hasAccess }
     }
 }

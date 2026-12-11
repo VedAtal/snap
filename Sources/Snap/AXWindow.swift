@@ -19,12 +19,14 @@ struct AXWindow {
 
     /// The usable area of every display (no menu bar or Dock), in Accessibility's coordinates.
     static var displayAreas: [CGRect] {
+        NSScreen.screens.map { axRect($0.visibleFrame) }
+    }
+
+    /// An AppKit screen rect in Accessibility's coordinates.
+    static func axRect(_ rect: CGRect) -> CGRect {
         // Accessibility measures from the top-left of the main display; AppKit from its bottom-left.
-        guard let mainHeight = NSScreen.screens.first?.frame.height else { return [] }
-        return NSScreen.screens.map { screen in
-            let area = screen.visibleFrame
-            return CGRect(x: area.minX, y: mainHeight - area.maxY, width: area.width, height: area.height)
-        }
+        let mainHeight = NSScreen.screens.first?.frame.height ?? 0
+        return CGRect(x: rect.minX, y: mainHeight - rect.maxY, width: rect.width, height: rect.height)
     }
 
     var frame: CGRect? {
@@ -38,9 +40,7 @@ struct AXWindow {
         return CGRect(origin: origin, size: extent)
     }
 
-    var isFullScreen: Bool {
-        Self.copyAttribute(element, "AXFullScreen") as? Bool ?? false
-    }
+    var isFullScreen: Bool { Self.bool(element, "AXFullScreen") }
 
     /// Whether this is the same window as `other`.
     func isSame(as other: AXWindow) -> Bool { CFEqual(element, other.element) }
@@ -80,5 +80,13 @@ struct AXWindow {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
         return value
+    }
+
+    static func string(_ element: AXUIElement, _ attribute: String) -> String? {
+        copyAttribute(element, attribute) as? String
+    }
+
+    static func bool(_ element: AXUIElement, _ attribute: String) -> Bool {
+        copyAttribute(element, attribute) as? Bool ?? false
     }
 }

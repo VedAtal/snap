@@ -85,36 +85,22 @@ unpause. The menu bar icon dims while paused.
 | Release **⌥** | Switch to the selected window |
 | **←** **→** **↑** **↓** | Move the selection |
 | **↩** / click | Pick the window |
-| Type | Filter the list by app name, title, or file path (⌫ deletes) |
-| **⌘W** / **⌘M** | Close / minimize the selected window |
-| **⌘Q** / **⌘H** | Quit / hide the selected window's app |
-| The buttons on a tile | Close, minimize, quit app (shown on the selected tile and the one under the pointer) |
 | **⎋** | Cancel |
 | Hold **⌥**, press **`** | Same, but only the windows of the app in front |
 
-Windows are listed most recently used first, so a quick ⌥Tab goes back to the last one. With a
-short delay (100 ms by default) a quick tap switches without the panel flashing up.
+Windows are listed most recently used first, so a quick ⌥Tab goes back to the last one, without
+the panel flashing up.
 
-Each tile can also show a Dock badge (unread count), whether the window is minimized, hidden or full
-screen, which display it's on, how many windows its app has, its file path, and the app's memory use.
-Every one of those, the action keys, the buttons, and typing to filter can be switched off in
-Settings, and apps can be hidden from the list.
-
-Both triggers can be changed in Settings. The switcher can also be turned off there, limited to the
-display with the pointer, set to skip minimized, hidden, or other-Space windows, and shown with or
-without previews and titles at three sizes.
-
-It needs two permissions: **Accessibility** (already needed for snapping, and also used to see key
-presses and raise windows) and, for the previews only, **Screen Recording**. Settings shows both and
-opens the right place in System Settings. Without Screen Recording the tiles show app icons, and
-windows on other Spaces may be missing, because macOS hides their titles.
+It needs **Accessibility** (already needed for snapping, and also used to see key presses and raise
+windows) and, for the previews only, **Screen Recording**. Without Screen Recording the tiles show
+app icons, and windows on other Spaces may be missing, because macOS hides their titles.
 
 ### Settings
 
 - **Shortcuts.** Click any shortcut and type a new one. It must include ⌘, ⌃ or ⌥. Esc cancels,
   ⌫ removes it. The quarters have no shortcut by default; give them one here if you like.
   **Restore Default Shortcuts** puts everything back.
-- **Window Switcher.** Its two triggers, which windows to list, previews, titles, size, and delay.
+- **Window Switcher.** Its triggers, previews, and apps to leave out.
 - **Launch at login**, and whether Accessibility access is granted.
 
 ## Why ⌃⌥ and not ⌘⌥
@@ -158,36 +144,34 @@ what's specific to Snap:
 
 ```
 Sources/Snap/
-├── main.swift            Starts the app through swift-app-kit
-├── AppDelegate.swift     Registers the shortcuts, carries out the panel's actions, Pause
-├── PanelView.swift       The panel: a tile per action, and Pause
-├── WindowAction.swift    Every action: its name, default shortcut, and group
-├── WindowMover.swift     Carries out an action: arrow combos, next display, Restore history
-├── Layout.swift          The geometry: halves, quarters, resizing, moving, which display
-├── AXWindow.swift        Reads and sets another app's window frame (needs Accessibility)
-├── SettingsView.swift    Snap's sections of the Settings window
+├── main.swift                Starts the app through swift-app-kit
+├── AppDelegate.swift         Registers the shortcuts, carries out the panel's actions, Pause
+├── PanelView.swift           The panel: a tile per action, and Pause
+├── WindowAction.swift        Every action: its name, default shortcut, and group
+├── WindowMover.swift         Carries out an action: arrow combos, next display, Restore history
+├── Layout.swift              The geometry: halves, quarters, resizing, moving, which display
+├── AXWindow.swift            Reads and sets another app's window frame (needs Accessibility)
+├── SettingsView.swift        Snap's sections of the Settings window
 ├── SwitcherController.swift  The ⌥Tab switcher: an event tap and the open/cycle/commit logic
-├── SwitcherUI.swift      The switcher's panel, grid, and tiles
-├── SwitcherSettings.swift    The switcher's options, saved as one JSON blob
-├── SwitcherSettingsSection.swift  Its section of Settings
-├── WindowCatalog.swift   Lists windows (CGWindowList + Accessibility) and raises one
+├── SwitcherUI.swift          The switcher's panel, grid, and tiles
+├── WindowCatalog.swift       Lists windows (CGWindowList + Accessibility) and raises one
 ├── ThumbnailProvider.swift   Window previews through ScreenCaptureKit
-└── Preferences.swift     Changed shortcuts, saved in UserDefaults
-app.env                   Name, bundle ID, icons: what swift-app-kit's setup builds
-setup.sh                  Fetches swift-app-kit and runs its install script
+└── Preferences.swift         Changed shortcuts and switcher settings, saved in UserDefaults
+app.env                       Name, bundle ID, icons: what swift-app-kit's setup builds
+setup.sh                      Fetches swift-app-kit and runs its install script
 ```
 
 A few details that aren't obvious:
 
 - **The switcher uses an event tap, not a hotkey.** Releasing ⌥ is what picks the window, and
   Carbon hotkeys can't see that. The tap swallows the trigger and the keys used while it's open,
-  and is turned off when Snap is paused or you're typing in Settings.
-  macOS hides keystrokes from event taps while a terminal is at a password prompt (Secure Event
-  Input), and Claude Code and similar TUIs trigger that too. So the triggers are also registered as
-  hotkeys, which still work then; the switcher falls back to those and watches for ⌥ being
-  released. Typing to filter and ⌘ actions need the tap, so they don't work in that state.
+  and ignores the trigger while Snap is paused or Settings is in front.
+- **Secure Event Input hides keys from the tap.** A terminal at a password prompt, and some
+  terminal apps all the time, turn it on. So the triggers are also registered as hotkeys, which
+  still work then, and the switcher polls for ⌥ being released.
 - **Shortcuts don't need any permission.** They use Carbon's `RegisterEventHotKey`, which only
-  sees the exact combinations Snap registered. Accessibility is needed only to move windows.
+  sees the exact combinations Snap registered. Accessibility is needed to move windows and for the
+  switcher's event tap.
 - **Two coordinate systems.** AppKit measures screens from the bottom-left corner;
   Accessibility measures windows from the top-left. Snap converts each display's usable area
   (`NSScreen.visibleFrame`) once and does all its math in Accessibility's coordinates.

@@ -1,5 +1,6 @@
+import AppKit
+import Carbon.HIToolbox
 import Combine
-import Foundation
 import SwiftAppKit
 
 /// User settings, backed by UserDefaults. AppDelegate observes these and applies changes live.
@@ -17,7 +18,6 @@ final class Preferences: ObservableObject {
         }
     }
 
-    /// The window switcher's settings (trigger keys, what to list, how it looks).
     @Published var switcher: SwitcherSettings {
         didSet {
             if let data = try? JSONEncoder().encode(switcher) {
@@ -55,5 +55,17 @@ final class Preferences: ObservableObject {
 
     func restoreDefaultShortcuts() {
         customShortcuts = [:]
+        let standard = SwitcherSettings()
+        switcher.trigger = standard.trigger
+        switcher.appTrigger = standard.appTrigger
     }
+}
+
+struct SwitcherSettings: Codable, Equatable {
+    var trigger: Shortcut? = Shortcut(kVK_Tab, [.option])
+    /// Lists only the windows of the app in front.
+    var appTrigger: Shortcut? = Shortcut(kVK_ANSI_Grave, [.option], label: "`")
+    /// Bundle IDs.
+    var excludedApps: [String] = []
+    var showPreviews = true
 }
