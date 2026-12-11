@@ -2,7 +2,8 @@
 
 A small, Rectangle-style window manager for macOS. Press **⌃⌥** and an arrow to snap the window
 you're working in to half the screen, two arrows in a row for a quarter, and a few more keys to
-maximize, restore, resize, or nudge it.
+maximize, restore, resize, or nudge it. It also has an alt-tab style **window switcher** with live
+previews (hold **⌥**, press **Tab**).
 
 It runs in the menu bar and uses almost no memory.
 
@@ -75,11 +76,31 @@ Login**, **Update Snap**, the version, and **Quit Snap**.
 **Pause Snap** turns all the shortcuts off and gives them back to other apps until you
 unpause. The menu bar icon dims while paused.
 
+### Window switcher
+
+| Press | To |
+|---|---|
+| Hold **⌥**, press **Tab** | Open the switcher on the next window. Keep pressing Tab to go further |
+| **⇧** with Tab | Go backwards |
+| Release **⌥** | Switch to the selected window |
+| **←** **→** **↑** **↓** | Move the selection |
+| **↩** / click | Pick the window |
+| **⎋** | Cancel |
+| Hold **⌥**, press **`** | Same, but only the windows of the app in front |
+
+Windows are listed most recently used first, so a quick ⌥Tab goes back to the last one, without
+the panel flashing up.
+
+It needs **Accessibility** (already needed for snapping, and also used to see key presses and raise
+windows) and, for the previews only, **Screen Recording**. Without Screen Recording the tiles show
+app icons, and windows on other Spaces may be missing, because macOS hides their titles.
+
 ### Settings
 
 - **Shortcuts.** Click any shortcut and type a new one. It must include ⌘, ⌃ or ⌥. Esc cancels,
   ⌫ removes it. The quarters have no shortcut by default; give them one here if you like.
   **Restore Default Shortcuts** puts everything back.
+- **Window Switcher.** Its triggers, previews, and apps to leave out.
 - **Launch at login**, and whether Accessibility access is granted.
 
 ## Why ⌃⌥ and not ⌘⌥
@@ -123,23 +144,34 @@ what's specific to Snap:
 
 ```
 Sources/Snap/
-├── main.swift            Starts the app through swift-app-kit
-├── AppDelegate.swift     Registers the shortcuts, carries out the panel's actions, Pause
-├── PanelView.swift       The panel: a tile per action, and Pause
-├── WindowAction.swift    Every action: its name, default shortcut, and group
-├── WindowMover.swift     Carries out an action: arrow combos, next display, Restore history
-├── Layout.swift          The geometry: halves, quarters, resizing, moving, which display
-├── AXWindow.swift        Reads and sets another app's window frame (needs Accessibility)
-├── SettingsView.swift    Snap's sections of the Settings window
-└── Preferences.swift     Changed shortcuts, saved in UserDefaults
-app.env                   Name, bundle ID, icons: what swift-app-kit's setup builds
-setup.sh                  Fetches swift-app-kit and runs its install script
+├── main.swift                Starts the app through swift-app-kit
+├── AppDelegate.swift         Registers the shortcuts, carries out the panel's actions, Pause
+├── PanelView.swift           The panel: a tile per action, and Pause
+├── WindowAction.swift        Every action: its name, default shortcut, and group
+├── WindowMover.swift         Carries out an action: arrow combos, next display, Restore history
+├── Layout.swift              The geometry: halves, quarters, resizing, moving, which display
+├── AXWindow.swift            Reads and sets another app's window frame (needs Accessibility)
+├── SettingsView.swift        Snap's sections of the Settings window
+├── SwitcherController.swift  The ⌥Tab switcher: an event tap and the open/cycle/commit logic
+├── SwitcherUI.swift          The switcher's panel, grid, and tiles
+├── WindowCatalog.swift       Lists windows (CGWindowList + Accessibility) and raises one
+├── ThumbnailProvider.swift   Window previews through ScreenCaptureKit
+└── Preferences.swift         Changed shortcuts and switcher settings, saved in UserDefaults
+app.env                       Name, bundle ID, icons: what swift-app-kit's setup builds
+setup.sh                      Fetches swift-app-kit and runs its install script
 ```
 
 A few details that aren't obvious:
 
+- **The switcher uses an event tap, not a hotkey.** Releasing ⌥ is what picks the window, and
+  Carbon hotkeys can't see that. The tap swallows the trigger and the keys used while it's open,
+  and ignores the trigger while Snap is paused or Settings is in front.
+- **Secure Event Input hides keys from the tap.** A terminal at a password prompt, and some
+  terminal apps all the time, turn it on. So the triggers are also registered as hotkeys, which
+  still work then, and the switcher polls for ⌥ being released.
 - **Shortcuts don't need any permission.** They use Carbon's `RegisterEventHotKey`, which only
-  sees the exact combinations Snap registered. Accessibility is needed only to move windows.
+  sees the exact combinations Snap registered. Accessibility is needed to move windows and for the
+  switcher's event tap.
 - **Two coordinate systems.** AppKit measures screens from the bottom-left corner;
   Accessibility measures windows from the top-left. Snap converts each display's usable area
   (`NSScreen.visibleFrame`) once and does all its math in Accessibility's coordinates.

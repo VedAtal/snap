@@ -1,5 +1,6 @@
+import AppKit
+import Carbon.HIToolbox
 import Combine
-import Foundation
 import SwiftAppKit
 
 /// User settings, backed by UserDefaults. AppDelegate observes these and applies changes live.
@@ -17,15 +18,26 @@ final class Preferences: ObservableObject {
         }
     }
 
+    @Published var switcher: SwitcherSettings {
+        didSet {
+            if let data = try? JSONEncoder().encode(switcher) {
+                defaults.set(data, forKey: Key.switcher)
+            }
+        }
+    }
+
     private let defaults = UserDefaults.standard
 
     private enum Key {
         static let shortcuts = "shortcuts"
+        static let switcher = "switcher"
     }
 
     private init() {
         customShortcuts = defaults.data(forKey: Key.shortcuts)
             .flatMap { try? JSONDecoder().decode([String: Shortcut?].self, from: $0) } ?? [:]
+        switcher = defaults.data(forKey: Key.switcher)
+            .flatMap { try? JSONDecoder().decode(SwitcherSettings.self, from: $0) } ?? SwitcherSettings()
     }
 
     func shortcut(for action: WindowAction) -> Shortcut? {
@@ -43,5 +55,17 @@ final class Preferences: ObservableObject {
 
     func restoreDefaultShortcuts() {
         customShortcuts = [:]
+        let standard = SwitcherSettings()
+        switcher.trigger = standard.trigger
+        switcher.appTrigger = standard.appTrigger
     }
+}
+
+struct SwitcherSettings: Codable, Equatable {
+    var trigger: Shortcut? = Shortcut(kVK_Tab, [.option])
+    /// Lists only the windows of the app in front.
+    var appTrigger: Shortcut? = Shortcut(kVK_ANSI_Grave, [.option], label: "`")
+    /// Bundle IDs.
+    var excludedApps: [String] = []
+    var showPreviews = true
 }
