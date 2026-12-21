@@ -1,4 +1,5 @@
 import AppKit
+import SwiftAppKit
 import SwiftUI
 
 // No @State here either (see SettingsView); the view's state lives in SwitcherModel.
@@ -7,10 +8,13 @@ import SwiftUI
 @MainActor
 final class SwitcherModel: ObservableObject {
     static let previewSize = CGSize(width: 210, height: 131)
-    static let padding: CGFloat = 20
-    static let spacing: CGFloat = 10
+    static let padding: CGFloat = 16
+    static let spacing: CGFloat = 8
+    static let tilePadding: CGFloat = 10
     /// A preview, the title row under it, and the tile's padding.
-    private static let cellSize = CGSize(width: previewSize.width + 16, height: previewSize.height + 42)
+    private static let cellSize = CGSize(
+        width: previewSize.width + tilePadding * 2, height: previewSize.height + 28 + tilePadding * 2
+    )
 
     @Published var windows: [SwitcherWindow] = []
     @Published var selected = 0
@@ -53,31 +57,29 @@ struct SwitcherView: View {
                     }
                 }
                 .padding(SwitcherModel.padding)
+                .animation(.easeOut(duration: 0.12), value: model.selected)
             }
             .onChange(of: model.selected) { _, selected in
                 if model.windows.indices.contains(selected) { proxy.scrollTo(model.windows[selected].id) }
             }
         }
         .frame(width: model.contentSize.width, height: model.contentSize.height)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.12)))
     }
 
     private func tile(_ index: Int) -> some View {
         let window = model.windows[index]
         let isSelected = index == model.selected
         let size = SwitcherModel.previewSize
-        return VStack(spacing: 6) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.black.opacity(0.18))
+        return VStack(spacing: 10) {
+            Group {
                 if let image = model.thumbnails[window.id] {
                     Image(decorative: image, scale: 1)
                         .resizable()
                         .scaledToFit()
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .padding(2)
+                        .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
                 } else if let icon = window.icon {
-                    Image(nsImage: icon).resizable().scaledToFit().frame(width: size.width * 0.35)
+                    Image(nsImage: icon).resizable().frame(width: 64, height: 64)
                 }
             }
             .frame(width: size.width, height: size.height)
@@ -86,16 +88,16 @@ struct SwitcherView: View {
                 if let icon = window.icon {
                     Image(nsImage: icon).resizable().frame(width: 16, height: 16)
                 }
-                Text(window.label).font(.caption).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 0)
+                Text(window.label)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(isSelected ? .primary : .secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
-            .frame(width: size.width, height: 20)
+            .frame(width: size.width, height: 18)
         }
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(isSelected ? Color.accentColor.opacity(0.35) : .clear))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 2))
+        .padding(SwitcherModel.tilePadding)
+        .background { if isSelected { Color.clear.panelTile(highlighted: true, cornerRadius: 12) } }
         .contentShape(Rectangle())
         .id(window.id)
         .onTapGesture { model.onPick(index) }
@@ -116,9 +118,24 @@ final class SwitcherPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+
+        // The same frosted look as the menu bar panel, behind the whole switcher.
+        let background = NSVisualEffectView()
+        background.material = .popover
+        background.state = .active
+        let radius: CGFloat = 18
+        let mask = NSImage(size: NSSize(width: radius * 2 + 1, height: radius * 2 + 1), flipped: false) { rect in
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        mask.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        background.maskImage = mask
+
         let hosting = NSHostingView(rootView: SwitcherView(model: model))
         hosting.sizingOptions = [] // the controller sets the size
-        contentView = hosting
+        hosting.autoresizingMask = [.width, .height]
+        background.addSubview(hosting)
+        contentView = background
     }
 
     override var canBecomeKey: Bool { false }
@@ -128,6 +145,12 @@ final class SwitcherPanel: NSPanel {
         setContentSize(size)
         let area = screen.visibleFrame
         setFrameOrigin(NSPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2 + area.height * 0.04))
+        invalidateShadow()
+        alphaValue = 0
         orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.1
+            animator().alphaValue = 1
+        }
     }
 }
