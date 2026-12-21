@@ -103,13 +103,15 @@ enum WindowCatalog {
             let title = axTitle.isEmpty ? entry[kCGWindowName as String] as? String ?? "" : axTitle
             let minimized = element.map { AXWindow.bool($0, kAXMinimizedAttribute) } ?? false
 
-            if !(entry[kCGWindowIsOnscreen as String] as? Bool ?? false) {
-                if minimized || app.isHidden {
-                    guard element != nil || !title.isEmpty else { continue }
-                } else {
-                    // Off screen, not minimized, not hidden: on another Space.
-                    guard !title.isEmpty, bounds.width >= 200, bounds.height >= 120 else { continue }
-                }
+            if entry[kCGWindowIsOnscreen as String] as? Bool ?? false {
+                // Accessibility lists every real window on this Space, so one it doesn't is an app's
+                // helper, unless the app lists none at all and the window has a title.
+                if element == nil, axByPID[pid]?.isEmpty == false || title.isEmpty { continue }
+            } else if minimized || app.isHidden {
+                guard element != nil || !title.isEmpty else { continue }
+            } else {
+                // Off screen, not minimized, not hidden: on another Space.
+                guard !title.isEmpty, bounds.width >= 200, bounds.height >= 120 else { continue }
             }
             windows.append(SwitcherWindow(
                 id: id, pid: pid, label: title.isEmpty ? app.localizedName ?? "" : title,
